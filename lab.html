@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#333}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
+import * as THREE from 'three'
+import { figure, POSES } from './src/space/figure.js'
+import { uTime, V3 } from './src/space/base.js'
+const q = new URLSearchParams(location.search), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.SRGBColorSpace; r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.ACESFilmicToneMapping
+const f = await figure({ arms: q.has('arms') }), s = new THREE.Scene(); s.add(f); const bg = +(q.get('bg') ?? .35); r.setClearColor(new THREE.Color(bg, bg, bg)); r.autoClear = false
+f.u.uForm.value = +(q.get('form') ?? 0); f.u.uLit.value = +(q.get('lit') ?? 0); f.u.uRim.value.setScalar(1.1); window.shoot = (views, poses) => { r.setScissorTest(false); r.clear(); r.setScissorTest(true); const W = innerWidth / views.length, H = innerHeight / poses.length
+  poses.forEach((p, y) => views.forEach(([az, el, d, ty, fov = 30, tx = 0, tz = 0], x) => { const k = new THREE.PerspectiveCamera(fov, W / H, .01, 50), a = az * Math.PI / 180, e = el * Math.PI / 180; k.position.set(tx + Math.sin(a) * Math.cos(e) * d, ty + Math.sin(e) * d, tz + Math.cos(a) * Math.cos(e) * d); k.lookAt(tx, ty, tz); f.pose(p, p, 0, null, 0, 0); f.fan?.(1, 0); r.setViewport(x * W, innerHeight - (y + 1) * H, W, H); r.setScissor(x * W, innerHeight - (y + 1) * H, W, H); r.render(s, k) })) }
+window.ok = true
+</script>

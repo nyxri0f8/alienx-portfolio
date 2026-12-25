@@ -1,0 +1,6 @@
+// node tools/still.mjs prefix W H dpr "t1 t2 ..."  — freezes the film at the given seconds, at full sharpness, and takes pictures
+import { spawnSync } from 'node:child_process'
+const [pre, w, h, dpr, ts] = process.argv.slice(2), T = 'C:/Users/nyx41/AppData/Local/Temp/claude/s/011288651559/scratchpad'
+const js = t => `(async()=>{ const nap=t=>new Promise(r=>setTimeout(r,t)); for(let n=0;n<200&&!window.space;n++) await nap(100); if(!window.__f){ window.__f=space.frame; const O=await import('/src/space/opening.js'); space.frame=()=>true; space.fixed=true; space.most=8.3e6; space.q=1; space.size(); for(const p of ['depart','wormhole','earth']) for(let n=0;n<300&&!space.ready(p);n++) await nap(100); window.__s=O.scene } for(let i=0;i<3;i++){ space.shown=1; space.dark=1; __f.call(space,__s(${t}),${t},0); } return ${t}+' '+space.W+'x'+space.H+' '+space.r.domElement.toDataURL('image/png').length })()`
+const jobs = ts.split(' ').map(t => ({ url: `http://127.0.0.1:${process.env.PORT ?? 5192}/`, w: +w, h: +h, dpr: +dpr, js: js(t), wait: 0, out: `${T}/${pre}-${t}.png` }))
+const r = spawnSync('node', [new URL('shot.mjs', import.meta.url).pathname.slice(1), JSON.stringify(jobs)], { encoding: 'utf8', env: { ...process.env, LIMIT: '90' } }); console.log(r.stdout + r.stderr.slice(0, 500))

@@ -1,0 +1,10 @@
+// node tools/bake.mjs name scale [layer]  — paints one sky on the strongest graphics card and saves it to bake/tmp
+import { spawn } from 'node:child_process'; import { mkdtemp } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { createServer } from 'vite'
+const own = await createServer({ server: { port: 0, strictPort: false, hmr: false }, logLevel: 'error' }); await own.listen(); const PORT = own.httpServer.address().port   // its own server, so editing the site does not reload a painting halfway
+const [name, k, layer = 'null'] = process.argv.slice(2), dir = await mkdtemp(join(tmpdir(), 'bake-'))
+const ch = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--use-angle=d3d11', '--force_high_performance_gpu', '--ignore-gpu-blocklist', `http://127.0.0.1:${PORT}/bake.html`], { stdio: ['ignore', 'ignore', 'pipe'] })
+const ws = await new Promise(ok => { let s = ''; ch.stderr.on('data', d => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) ok(m[0]) }) }), tab = (await (await fetch(`http://127.0.0.1:${new URL(ws).port}/json`)).json()).find(t => t.type === 'page')
+const so = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => so.onopen = r); let id = 0; const w = {}; so.onmessage = e => { const m = JSON.parse(e.data); w[m.id]?.(m) }
+const run = js => new Promise(r => { w[++id] = r; so.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: js, awaitPromise: true, returnByValue: true } })) }).then(m => m.result.exceptionDetails ? 'ERR ' + m.result.exceptionDetails.exception?.description : m.result.result.value)
+for (let i = 0; i < 50 && !(await run('!!window.ok')); i++) await new Promise(r => setTimeout(r, 200))
+const end = c => { ch.kill(); process.exit(c) }; process.on('SIGTERM', () => end(1)); process.on('SIGINT', () => end(1)); try { console.log(await run('gpu')); if (name) console.log(await run(`paint('${name}',${k},${layer})`)); end(0) } catch (e) { console.log('failed', e.message); end(1) }
