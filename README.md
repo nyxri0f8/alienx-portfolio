@@ -11,6 +11,7 @@ Everything on screen is made by code in this repo: the skies are painted by shad
 npm install
 npm run dev        # http://localhost:5192   (add ?skip to miss the film)
 npm run build      # makes dist/, which is the whole site
+bash tools/live.sh "what changed"   # builds and puts it on nyx.fitti.in
 ```
 
 ## Where things are
