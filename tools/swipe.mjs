@@ -1,0 +1,25 @@
+// node tools/swipe.mjs [url] [w h]  — swipes like a thumb from top to bottom of the page on a phone: counts the swipes, where each one rests, and how even the frames are
+import { spawn } from 'node:child_process'; import { mkdtemp } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'
+const [url = 'http://127.0.0.1:5193/?skip', w = 412, h = 780] = process.argv.slice(2), dir = await mkdtemp(join(tmpdir(), 'swipe-')), nap = t => new Promise(r => setTimeout(r, t))
+const ch = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--hide-scrollbars', '--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+const ws = await new Promise(ok => { let s = ''; ch.stderr.on('data', d => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) ok(m[0]) }) }), tab = (await (await fetch(`http://127.0.0.1:${new URL(ws).port}/json`)).json()).find(t => t.type === 'page')
+const so = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => so.onopen = r); let id = 0; const W = {}; so.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { W[m.id]?.(m); delete W[m.id] } }
+const S = (method, params = {}) => new Promise(r => { W[++id] = r; so.send(JSON.stringify({ id, method, params })) }), run = async x => (await S('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true })).result?.result?.value
+const quit = c => { ch.kill(); process.exit(c) }; setTimeout(() => { console.log('time is up'); quit(1) }, 85000)
+await S('Page.enable'); await S('Emulation.setDeviceMetricsOverride', { width: +w, height: +h, deviceScaleFactor: 2.625, mobile: true }); await S('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+await S('Page.navigate', { url }); for (let i = 0; i < 100; i++) { await nap(200); if (await run(`!!window.space&&[...document.querySelectorAll('.place')].every(p=>space.ready(p.dataset.place))`)) break }
+await S('Page.bringToFront'); await nap(1500); console.log(await run(`'coarse '+matchMedia('(pointer: coarse)').matches+', page '+(document.documentElement.scrollHeight/innerHeight).toFixed(1)+' screens'`))
+await run(`window.__t=[];(()=>{let l=performance.now();const f=n=>{__t.push(n-l);l=n;requestAnimationFrame(f)};requestAnimationFrame(f)})()`)
+const rests = []; let n = 0, words = 0
+for (; n < 45; n++) {
+  const y0 = await run('scrollY'); if (y0 >= await run('document.documentElement.scrollHeight-innerHeight-2')) break
+  // a thumb: down, 9 quick moves that speed up, up. the browser adds its own glide
+  const X = w / 2, Y = h * .76, D = h * +(process.env.LEN ?? .40), pt = y => [{ x: X, y, id: 1, radiusX: 8, radiusY: 8, force: 1 }]; await S('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(Y) })
+  for (let i = 1; i <= 9; i++) { await nap(14); await S('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(Y - D * (i / 9) ** 1.3) }) } const e = await S('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); if (e.error) console.log(e.error.message)
+  await nap(120); let a = -1; for (let i = 0; i < 25; i++) { const b = await run('scrollY'); if (b === a) break; a = b; await nap(200) } const s = await run(`(document.querySelector('.pane.on .box, .pane.on')?.innerText||'').trim().split('\\n')[0].slice(0,24)`); if (s) words++; rests.push(((a - y0) / h).toFixed(2) + (s ? '' : ' (no words)')); if (process.env.FEW && n + 1 >= +process.env.FEW) { n++; break }
+}
+console.log(n + ' swipes, words showing after ' + words + ' of them\nscreens per swipe: ' + rests.join(' ')); console.log(await run(`(()=>{const a=__t.slice(5).sort((x,y)=>x-y);return 'frames '+(1000*a.length/a.reduce((x,y)=>x+y,0)).toFixed(0)+' per second, slowest 5% '+(1000/a[Math.floor(a.length*.95)]).toFixed(0)+', worst '+a.at(-1).toFixed(0)+'ms, size '+space.W+'x'+space.H+' q '+space.q.toFixed(2)})()`)); 
+// back up again, then a tap on the menu, then a finger that stops a glide halfway
+const thumb = async (from, to) => { const pt = y => [{ x: w / 2, y: h * y, id: 1 }]; await S('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(from) }); for (let i = 1; i <= 8; i++) { await nap(14); await S('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(from + (to - from) * i / 8) }) } await S('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) }
+const up = []; for (let i = 0; i < 3; i++) { const y = await run('scrollY'); await thumb(.4, .65); await nap(1700); up.push(((await run('scrollY') - y) / h).toFixed(2)) } console.log('swipes back up: ' + up.join(' '))
+console.log('menu: ' + await run(`(async()=>{ document.querySelector('#menu').click(); const a=[...document.querySelectorAll('#list a')].find(a=>a.hash==='#work'); a.click(); await new Promise(r=>setTimeout(r,3500)); const y=scrollY; await new Promise(r=>setTimeout(r,700)); return a.textContent.trim()+' -> '+(document.querySelector('.pane.on')?.innerText||'none').split('\\n')[0]+', stays put '+(Math.abs(scrollY-y)<2) })()`)); quit(0)

@@ -115,3 +115,7 @@ footer { color: var(--dim); font-size: .86em; padding-top: 1.4em }
 @supports not (height: 1svh) { #sky { height: 100vh } .js .beat { height: 150vh } .js .place > .beat:first-child, .js .place > .beat:last-child { height: 190vh } .hero h1 { top: 50vh } .earth { top: 17vh; font-size: 9.4vw } .gates a { height: 4rem } }
 /* 2.5K and 4K monitors: everything grows together, so it looks as it does on a laptop */
 @media (min-width: 2200px) and (min-height: 1100px) { html { font-size: min(.8333vw, 1.4815vh) } }
+/* touch screens: a much shorter page (main.js guides every swipe to a scene) */
+@media (pointer: coarse) {
+  .js:not(.flat) .beat { height: 72vh; height: 72svh } .js:not(.flat) .place > .beat:first-child, .js:not(.flat) .place > .beat:last-child { height: 92vh; height: 92svh }
+}
